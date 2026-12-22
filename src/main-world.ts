@@ -4,7 +4,7 @@
 // running, and a downscaled copy goes to the recognizer about 10 times a second.
 import { casualBindings } from "./catalog.ts";
 import { createEffect, EffectsLayer, isEffect } from "./effects/index.ts";
-import { sendReaction, setMicrophone } from "./meet-actions.ts";
+import { sendReaction, setMicrophone } from "./platform.ts";
 import {
   BRIDGE_TAG,
   type BridgeMessage,
@@ -92,7 +92,7 @@ async function onGesture(g: GestureId): Promise<void> {
   if (isEffect(action)) {
     effects.add(createEffect(action, emoji));
   } else if (action === "reaction") {
-    // Not every emoji is one of Meet's reactions; draw it into the video instead.
+    // Not every emoji is a reaction in this app; draw it into the video instead.
     if ((await sendReaction(emoji)) === "unavailable") effects.add(createEffect("burst", emoji));
   } else if (action === "mute" || action === "unmute") {
     const r = setMicrophone(action === "mute");

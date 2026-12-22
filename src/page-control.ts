@@ -1,6 +1,7 @@
 // The on/off pill shown inside a meeting. Lives in a closed shadow root on <html>,
 // so Meet's styles can't reach it and Meet's re-renders of <body> don't remove it.
-import { GESTURES, meetingCode } from "./catalog.ts";
+import { GESTURES } from "./catalog.ts";
+import { inCall, meetingKey, PLATFORM } from "./platform.ts";
 import type { GestureId } from "./types.ts";
 
 export interface ControlHooks {
@@ -14,8 +15,8 @@ export interface PresetChoice {
   defaultId: string;
 }
 
-const POSITION_KEY = "controlPosition";
-/** Meeting URLs look like /abc-defg-hij. */
+/** Where the pill was dragged to, kept per app: their layouts differ. */
+const POSITION_KEY = PLATFORM === "meet" ? "controlPosition" : `controlPosition:${PLATFORM}`;
 
 const HAND_PATH = "M21 7.5a1.5 1.5 0 0 0-3 0V12h-.5V4.5a1.5 1.5 0 0 0-3 0V12H14V3a1.5 1.5 0 0 0-3 0v9h-.5V5.5a1.5 1.5 0 0 0-3 0v9.3l-2.4-2.2a1.6 1.6 0 0 0-2.2 2.3l4.5 5A6 6 0 0 0 11.8 22H15a6 6 0 0 0 6-6z";
 const GEAR_PATH = "M18.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L14 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L5.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L10 21h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z";
@@ -119,7 +120,7 @@ export class PageControl {
     this.presetName = h("span", { class: "name" }, "");
     this.presetButton = h(
       "button",
-      { class: "preset", type: "button", title: "Preset for this meeting", "aria-haspopup": "menu" },
+      { class: "preset", type: "button", title: PLATFORM === "teams" ? "Preset for Teams calls" : "Preset for this meeting", "aria-haspopup": "menu" },
       this.presetName,
       h("span", { class: "caret", "aria-hidden": "true" }, "▾"),
     ) as HTMLButtonElement;
@@ -151,10 +152,10 @@ export class PageControl {
     this.setEnabled(true);
     void this.restorePosition();
 
-    // Show only inside a meeting; Meet navigates without reloading, so keep checking.
+    // Show only inside a call; Meet and Teams navigate without reloading, so keep checking.
     // Re-attach if anything removes us.
     const sync = () => {
-      const show = meetingCode(location.pathname) !== null;
+      const show = inCall();
       if (show && !this.host.isConnected) document.documentElement.appendChild(this.host);
       if (!show && this.host.isConnected) this.host.remove();
     };
@@ -192,7 +193,7 @@ export class PageControl {
     if (!this.choice) return;
     const { presets, activeId, defaultId } = this.choice;
     this.menu.replaceChildren(
-      h("div", { class: "title" }, "Preset for this meeting"),
+      h("div", { class: "title" }, PLATFORM === "teams" ? "Preset for Teams calls" : "Preset for this meeting"),
       ...presets.map((p) => {
         const item = h(
           "button",
@@ -247,7 +248,7 @@ export class PageControl {
 
   private openPanel(): void {
     // Load the settings page on first open, and keep it for later opens in the same meeting.
-    const meeting = meetingCode(location.pathname);
+    const meeting = meetingKey();
     if (this.frame && this.frameMeeting !== meeting) {
       this.frame.remove();
       this.frame = null;
@@ -327,9 +328,10 @@ export class PageControl {
 
   private async restorePosition(): Promise<void> {
     const stored = (await chrome.storage.local.get(POSITION_KEY))[POSITION_KEY] as { x: number; y: number } | undefined;
-    // Default: bottom left, above Meet's control bar.
-    const x = stored ? stored.x * window.innerWidth : 16;
-    const y = stored ? stored.y * window.innerHeight : window.innerHeight - 140;
+    // Default: bottom left. In Meet, above its control bar; in Teams (controls at the
+    // top), at the very bottom, right of the app bar.
+    const x = stored ? stored.x * window.innerWidth : PLATFORM === "teams" ? 84 : 16;
+    const y = stored ? stored.y * window.innerHeight : window.innerHeight - (PLATFORM === "teams" ? 52 : 140);
     this.place(x, y);
   }
 

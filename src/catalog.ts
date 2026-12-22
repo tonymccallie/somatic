@@ -40,7 +40,7 @@ export interface ActionInfo {
 }
 
 export const ACTIONS: ActionInfo[] = [
-  { id: "reaction", name: "Meet reaction", group: "Meet", emoji: "meet" },
+  { id: "reaction", name: "Reaction", group: "Meet", emoji: "meet" },
   { id: "mute", name: "Mute microphone", group: "Meet" },
   { id: "unmute", name: "Unmute microphone", group: "Meet" },
   { id: "balloons", name: "Balloons", group: "Effects" },
@@ -69,7 +69,7 @@ export const ACTIONS: ActionInfo[] = [
   { id: "off", name: "Off", group: "" },
 ];
 
-/** Meet's reaction bar, in its order. */
+/** Meet's reaction bar, in its order. Teams has 👍 💖 👏 😂 😮; the others become an emoji burst there. */
 export const MEET_REACTIONS = ["💖", "👍", "🎉", "👏", "😂", "😮", "😢", "🤔", "👎"];
 
 const ACTION_IDS = new Set<string>(ACTIONS.map((a) => a.id));

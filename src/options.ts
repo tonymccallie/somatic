@@ -1,5 +1,5 @@
 // Settings page, shown both as the toolbar popup and as the extension's options page.
-// Changes save immediately; the Meet tab picks them up through chrome.storage.onChanged.
+// Changes save immediately; open call tabs pick them up through chrome.storage.onChanged.
 import { ACTIONS, casualBindings, defaultSettings, GESTURES, MEET_REACTIONS, presetFor, workBindings, type GestureInfo } from "./catalog.ts";
 import { createEffect, EffectsLayer, isEffect } from "./effects/index.ts";
 import { loadMeetingPresets, loadSettings, saveSettings, setMeetingPreset } from "./settings.ts";
@@ -96,7 +96,7 @@ const renameButton = document.getElementById("preset-rename") as HTMLButtonEleme
 const deleteButton = document.getElementById("preset-delete") as HTMLButtonElement;
 const defaultBox = document.getElementById("preset-default") as HTMLInputElement;
 const presetNote = document.getElementById("preset-note")!;
-if (meeting) document.getElementById("preset-label")!.textContent = "This meeting";
+if (meeting) document.getElementById("preset-label")!.textContent = meeting === "teams" ? "Teams calls" : "This meeting";
 
 function current(): Preset {
   return settings.presets.find((p) => p.id === currentId) ?? settings.presets[0]!;
@@ -112,7 +112,7 @@ function renderPresets(): void {
   deleteButton.disabled = settings.presets.length < 2;
   defaultBox.checked = current().id === settings.defaultPreset;
   defaultBox.disabled = defaultBox.checked;
-  presetNote.textContent = meeting ? "Remembered for this meeting link" : "";
+  presetNote.textContent = meeting === "teams" ? "Remembered for all Teams calls" : meeting ? "Remembered for this meeting link" : "";
 }
 
 /** Swaps the dropdown for a name field; Enter or leaving it saves, Escape cancels. */
@@ -323,7 +323,7 @@ function preview(r: Row): void {
   layer.add(createEffect(isEffect(action) ? action : "burst", emoji));
   const name = ACTIONS.find((a) => a.id === action)?.name ?? action;
   previewLabel.textContent =
-    action === "reaction" ? `${r.info.name}: sends ${emoji} in Meet (shown here as a burst)` : `${r.info.name}: ${name}`;
+    action === "reaction" ? `${r.info.name}: sends ${emoji} as a reaction (shown here as a burst)` : `${r.info.name}: ${name}`;
   if (!animating) {
     animating = true;
     requestAnimationFrame(frame);

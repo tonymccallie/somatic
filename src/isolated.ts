@@ -2,7 +2,8 @@
 // It injects the recognizer iframe, wires a MessageChannel between it and the
 // main-world script, relays settings from chrome.storage, and shows the in-meeting control.
 import { PageControl } from "./page-control.ts";
-import { casualBindings, meetingCode, presetFor } from "./catalog.ts";
+import { casualBindings, presetFor } from "./catalog.ts";
+import { meetingKey } from "./platform.ts";
 import { loadMeetingPresets, loadSettings, saveSettings, setMeetingPreset } from "./settings.ts";
 import { BRIDGE_TAG, type ActiveSettings, type BridgeMessage } from "./types.ts";
 
@@ -83,7 +84,7 @@ const control = new PageControl({
     await saveSettings(all); // onChanged below relays it to the page
   },
   onPickPreset: async (id) => {
-    const meeting = meetingCode(location.pathname);
+    const meeting = meetingKey();
     if (!meeting) return;
     const all = await loadSettings();
     // Picking the default goes back to following the default.
@@ -93,7 +94,7 @@ const control = new PageControl({
 
 async function refreshSettings(): Promise<void> {
   const all = await loadSettings();
-  const active = presetFor(all, await loadMeetingPresets(), meetingCode(location.pathname));
+  const active = presetFor(all, await loadMeetingPresets(), meetingKey());
   settings = { enabled: all.enabled, gestures: active.gestures };
   control.setEnabled(all.enabled);
   control.setPresets({ presets: all.presets.map(({ id, name }) => ({ id, name })), activeId: active.id, defaultId: all.defaultPreset });
@@ -104,10 +105,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "sync" || (area === "local" && "meetingPresets" in changes)) void refreshSettings();
 });
 // Meet moves from the lobby into a call (or between calls) without reloading.
-let lastPath = location.pathname;
+let lastMeeting = meetingKey();
 whileAlive(() => {
-  if (location.pathname !== lastPath) {
-    lastPath = location.pathname;
+  if (meetingKey() !== lastMeeting) {
+    lastMeeting = meetingKey();
     void refreshSettings();
   }
 }, 1000);
