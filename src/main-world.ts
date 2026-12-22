@@ -165,7 +165,7 @@ function makeDrawer(): (frame: VideoFrame, opts: { blur: boolean; effects: boole
 
 // ---- Meet's background effects ----
 
-// Meet's blur, backgrounds and filters are their own insertable-streams pipeline: it
+// Meet's blur, backgrounds, and filters are their own insertable-streams pipeline: it
 // reads the camera track (ours, below), processes frames in a worker, and writes them
 // into a MediaStreamTrackGenerator created in this page. Effects drawn into the camera
 // track would be blurred along with the background, so while that pipeline is running,

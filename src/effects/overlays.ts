@@ -449,7 +449,7 @@ export class ThisIsFine implements Effect {
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
 
-    // Cartoon flames: flat red, orange and yellow layers, one dark outline around
+    // Cartoon flames: flat red, orange, and yellow layers, one dark outline around
     // the whole fire. Tall at the edges, low in the middle so they don't cover you.
     const shapes = this.flames.map((f) => {
       const edge = Math.abs(f.x - 0.5) * 2;

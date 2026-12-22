@@ -1,7 +1,7 @@
 {
   "name": "somatic",
   "version": "1.0.0",
-  "description": "Hand gestures for Google Meet, Microsoft Teams, Zoom and Slack huddles",
+  "description": "Hand gestures for Google Meet, Microsoft Teams, Zoom, and Slack huddles",
   "main": "index.js",
   "directories": {
     "test": "test"

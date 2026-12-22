@@ -18,7 +18,7 @@ export const GESTURES: GestureInfo[] = [
   { id: "doublePeace", glyph: "✌️✌️", name: "Double peace", how: "Both hands", default: { action: "disco", emoji: "✌️" } },
   { id: "crossed", glyph: "🤞", name: "Fingers crossed", how: "Index and middle crossed", default: { action: "burst", emoji: "🤞" } },
   { id: "doubleCrossed", glyph: "🤞🤞", name: "Double crossed", how: "Both hands", default: { action: "emojiRain", emoji: "🍀" } },
-  { id: "rock", glyph: "🤟", name: "Rock on", how: "Thumb, index and pinky out", default: { action: "lasers", emoji: "🤟" } },
+  { id: "rock", glyph: "🤟", name: "Rock on", how: "Thumb, index, and pinky out", default: { action: "lasers", emoji: "🤟" } },
   { id: "pointUp", glyph: "☝️", name: "Point up", how: "Index finger up, away from your face", default: { action: "spotlight", emoji: "☝️" } },
   { id: "heart", glyph: "🫶", name: "Heart hands", how: "Fingertips and thumbs touching", default: { action: "hearts", emoji: "❤️" } },
   { id: "jazzHands", glyph: "👐", name: "Jazz hands", how: "Both palms open, fingers up", default: { action: "sparkles", emoji: "✨" } },
@@ -79,7 +79,7 @@ export function casualBindings(): Bindings {
   return Object.fromEntries(GESTURES.map((g) => [g.id, { ...g.default }])) as Bindings;
 }
 
-/** Bindings for the Work starter: Meet reactions, mute/unmute and the censor; no big effects. */
+/** Bindings for the Work starter: Meet reactions, mute/unmute, and the censor; no big effects. */
 export function workBindings(): Bindings {
   const b = casualBindings();
   for (const id of Object.keys(b) as GestureId[]) b[id] = { ...b[id], action: "off" };

@@ -2,7 +2,7 @@
 import type { Scene } from "../types.ts";
 import { envelope, facePx, pick, rand, type Ctx, type Effect } from "./core.ts";
 
-// Half-width katakana, digits and a few symbols.
+// Half-width katakana, digits, and a few symbols.
 const GLYPHS = "ｦｱｳｴｵｶｷｹｺｻｼｽｾｿﾀﾂﾃﾅﾆﾇﾈﾊﾋﾎﾏﾐﾑﾒﾓﾔﾕﾗﾘﾜ0123456789Z:.=*+-<>¦";
 
 /** Green-tinted video with columns of glowing characters raining down. */
