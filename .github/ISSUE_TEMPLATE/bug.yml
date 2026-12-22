@@ -12,7 +12,7 @@ body:
     id: versions
     attributes:
       label: Extension version and Chrome version
-      placeholder: "0.1.0, Chrome 143"
+      placeholder: "1.0.0, Chrome 143"
     validations:
       required: true
   - type: textarea

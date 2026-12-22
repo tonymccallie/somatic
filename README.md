@@ -39,6 +39,17 @@ Raising your hand isn't included, because Meet detects that gesture itself.
 
 Video is analyzed on your device; no frames leave the browser.
 
+## Install
+
+Somatic isn't in the Chrome Web Store yet, so you install it by hand. It works in Chrome 116 or later and in other Chromium browsers (Edge, Brave, Arc).
+
+1. Download `somatic-vX.Y.Z.zip` from the [latest release](https://github.com/tonymccallie/somatic/releases/latest) and unzip it somewhere you'll keep it. Chrome loads the extension from that folder, so don't delete it.
+2. Open `chrome://extensions` (in Edge, `edge://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the unzipped folder (the one containing `manifest.json`).
+4. Join a meeting in Google Meet, Teams, Zoom's web client or a Slack huddle with your camera on, and give a thumbs up. If the meeting tab was already open, reload it first.
+
+Pin Somatic from the toolbar's puzzle-piece menu to reach its settings. To update, download the new release, replace the folder's contents, and click the reload button on the extension's card at `chrome://extensions`. Your settings are kept as long as you load it from the same folder.
+
 ## Develop
 
 ```sh

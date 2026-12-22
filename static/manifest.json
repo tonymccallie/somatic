@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Somatic: hand gestures for video calls",
   "short_name": "Somatic",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Hand gestures for Google Meet, Microsoft Teams, Zoom and Slack huddles: send reactions and add effects to your video. All processing stays on your device.",
   "minimum_chrome_version": "116",
   "icons": {

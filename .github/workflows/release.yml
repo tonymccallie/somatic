@@ -1,0 +1,42 @@
+# Builds the extension and attaches it to a GitHub release when a version tag is pushed:
+#   git tag v1.0.0 && git push origin v1.0.0
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check the tag matches the manifest version
+        run: |
+          version=$(node -p 'require("./static/manifest.json").version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version $version" >&2
+            exit 1
+          fi
+
+      - run: npm ci # also downloads the MediaPipe models
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run package
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv somatic.zip "somatic-$GITHUB_REF_NAME.zip"
+          gh release create "$GITHUB_REF_NAME" "somatic-$GITHUB_REF_NAME.zip" \
+            --title "Somatic $GITHUB_REF_NAME" --generate-notes
