@@ -57,7 +57,7 @@ Logs are under `[meet-gestures]` at the Verbose level.
 
 ## How it works
 
-- **`src/main-world.ts`** runs in Meet's own JS context before Meet loads, and wraps `getUserMedia`. The camera track Meet receives is generated with insertable streams (`MediaStreamTrackProcessor` → transform → `MediaStreamTrackGenerator`). Frames pass through untouched unless an effect is running. About 10 times a second, a 320px copy goes to the recognizer.
+- **`src/main-world.ts`** runs in Meet's own JS context before Meet loads, and wraps `getUserMedia`. The camera track Meet receives is generated with insertable streams (`MediaStreamTrackProcessor` → transform → `MediaStreamTrackGenerator`). Frames pass through untouched unless an effect is running. About 10 times a second, a 320px copy goes to the recognizer. When Meet's background blur or another Meet effect is on, effects are drawn into the output of Meet's own pipeline instead (it writes into a `MediaStreamTrackGenerator` this script hooks), so they land on top of the blur rather than under it.
 - **`src/recognizer.ts`** runs in a hidden extension iframe, where MediaPipe's WASM and models are allowed to load (Meet's CSP blocks them in the page). It runs the gesture recognizer and a face detector, and returns at most one debounced gesture per frame.
 - **`src/catalog.ts`** lists every gesture and action with the default pairing; the settings page is generated from it.
 - **`src/effects/`** has the effects: `particles.ts` (things that fly across the frame), `overlays.ts` (things drawn over you, several following your face), `frame.ts` (zoom and glitch, which rework the camera image), `text.ts` (code rain, math equations).

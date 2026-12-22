@@ -122,13 +122,82 @@ function maybeSample(frame: VideoFrame): void {
   port.postMessage(msg, [msg.buffer]);
 }
 
+// ---- Drawing effects ----
+
+/** Draws the running effects over a frame; returns a new frame and closes the input. */
+function makeDrawer(): (frame: VideoFrame) => VideoFrame {
+  let canvas: OffscreenCanvas | null = null;
+  let ctx: OffscreenCanvasRenderingContext2D | null = null;
+  return (frame) => {
+    const w = frame.displayWidth;
+    const h = frame.displayHeight;
+    if (!canvas || canvas.width !== w || canvas.height !== h) {
+      canvas = new OffscreenCanvas(w, h);
+      ctx = canvas.getContext("2d")!;
+    }
+    ctx!.drawImage(frame, 0, 0, w, h);
+    effects.draw(ctx!, w, h);
+    const out = new VideoFrame(canvas, { timestamp: frame.timestamp, duration: frame.duration ?? undefined });
+    frame.close();
+    return out;
+  };
+}
+
+// ---- Meet's background effects ----
+
+// Meet's blur, backgrounds and filters are their own insertable-streams pipeline: it
+// reads the camera track (ours, below), processes frames in a worker, and writes them
+// into a MediaStreamTrackGenerator created in this page. Effects drawn into the camera
+// track would be blurred along with the background, so while that pipeline is running,
+// they are drawn into its output instead, as frames reach its generator.
+
+const NativeGenerator = MediaStreamTrackGenerator;
+/** When a frame last went through Meet's effects pipeline. */
+let lastPipelineFrame = -Infinity;
+const meetPipelineRunning = () => performance.now() - lastPipelineFrame < 500;
+
+function drawIntoGenerator(gen: MediaStreamTrackGenerator<VideoFrame>): void {
+  const writer = gen.writable.getWriter();
+  const draw = makeDrawer();
+  const writable = new WritableStream<VideoFrame>({
+    async write(frame) {
+      lastPipelineFrame = performance.now();
+      let out = frame;
+      if (effects.active) {
+        try {
+          out = draw(frame);
+        } catch (err) {
+          console.warn("[meet-gestures] drawing over Meet's effects failed", err);
+        }
+      }
+      await writer.write(out);
+    },
+    close: () => writer.close(),
+    abort: (reason) => writer.abort(reason),
+  });
+  Object.defineProperty(gen, "writable", { value: writable });
+}
+
+if (typeof NativeGenerator === "function") {
+  (window as any).MediaStreamTrackGenerator = new Proxy(NativeGenerator, {
+    construct(target, args, newTarget) {
+      const gen = Reflect.construct(target, args, newTarget) as MediaStreamTrackGenerator<VideoFrame>;
+      try {
+        if (gen.kind === "video") drawIntoGenerator(gen);
+      } catch (err) {
+        console.warn("[meet-gestures] could not hook a video generator", err);
+      }
+      return gen;
+    },
+  });
+}
+
 // ---- Track wrapping ----
 
 function wrapVideoTrack(source: MediaStreamTrack): MediaStreamTrack {
   const processor = new MediaStreamTrackProcessor({ track: source });
-  const generator = new MediaStreamTrackGenerator({ kind: "video" });
-  let canvas: OffscreenCanvas | null = null;
-  let ctx: OffscreenCanvasRenderingContext2D | null = null;
+  const generator = new NativeGenerator({ kind: "video" });
+  const draw = makeDrawer();
 
   const transform = new TransformStream<VideoFrame, VideoFrame>({
     transform(frame, controller) {
@@ -137,21 +206,8 @@ function wrapVideoTrack(source: MediaStreamTrack): MediaStreamTrack {
       } catch (err) {
         console.warn("[meet-gestures] sampling failed", err);
       }
-      if (!effects.active) {
-        controller.enqueue(frame);
-        return;
-      }
-      const w = frame.displayWidth;
-      const h = frame.displayHeight;
-      if (!canvas || canvas.width !== w || canvas.height !== h) {
-        canvas = new OffscreenCanvas(w, h);
-        ctx = canvas.getContext("2d")!;
-      }
-      ctx!.drawImage(frame, 0, 0, w, h);
-      effects.draw(ctx!, w, h);
-      const out = new VideoFrame(canvas, { timestamp: frame.timestamp, duration: frame.duration ?? undefined });
-      frame.close();
-      controller.enqueue(out);
+      // With Meet's effects on, effects are drawn after them (above).
+      controller.enqueue(effects.active && !meetPipelineRunning() ? draw(frame) : frame);
     },
   });
   processor.readable
