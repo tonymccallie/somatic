@@ -45,8 +45,19 @@ function injectRecognizer(): void {
   document.documentElement.appendChild(current);
 }
 
+/**
+ * False once the extension is reloaded or removed: this script keeps running in open
+ * Meet tabs, but every chrome.* call then throws "Extension context invalidated".
+ */
+const extensionAlive = () => !!chrome.runtime?.id;
+
+/** setInterval that stops for good once the extension is gone. */
+function whileAlive(fn: () => void, ms: number): void {
+  const id = setInterval(() => (extensionAlive() ? fn() : clearInterval(id)), ms);
+}
+
 // Meet can still remove the frame; when it does, start a new one (and a new channel).
-setInterval(() => {
+whileAlive(() => {
   if (frame && !frame.isConnected) {
     console.debug("[meet-gestures] recognizer frame was removed; re-injecting");
     injectRecognizer();
@@ -94,7 +105,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 // Meet moves from the lobby into a call (or between calls) without reloading.
 let lastPath = location.pathname;
-setInterval(() => {
+whileAlive(() => {
   if (location.pathname !== lastPath) {
     lastPath = location.pathname;
     void refreshSettings();
