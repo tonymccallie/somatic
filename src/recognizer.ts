@@ -1,9 +1,9 @@
 // Runs inside a hidden chrome-extension:// iframe on the Meet page. Loading MediaPipe
 // here, rather than in the page, keeps its WASM and model loads under the extension's
 // CSP instead of Meet's (which allows neither).
-import { FaceDetector, FilesetResolver, GestureRecognizer } from "@mediapipe/tasks-vision";
+import { FaceDetector, FilesetResolver, GestureRecognizer, ImageSegmenter } from "@mediapipe/tasks-vision";
 import { boundingBox, classifyFrame, GestureEngine, middleFingerBoxes } from "./gestures.ts";
-import { BRIDGE_TAG, type Box, type FromRecognizer, type HandObservation, type ToRecognizer } from "./types.ts";
+import { BRIDGE_TAG, type Box, type FromRecognizer, type HandObservation, type PersonMask, type Scene, type ToRecognizer } from "./types.ts";
 
 const asset = (path: string) => chrome.runtime.getURL(path);
 
@@ -22,11 +22,16 @@ for (const level of ["error", "warn", "info", "log"] as const) {
 
 let gestures: GestureRecognizer | null = null;
 let faces: FaceDetector | null = null;
+let fileset: Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>> | null = null;
+let delegate: "GPU" | "CPU" = "GPU";
+/** Loaded the first time blur is used. */
+let segmenter: ImageSegmenter | null = null;
+let segmenterLoading: Promise<void> | null = null;
 const engine = new GestureEngine();
 let lastTimestamp = 0;
 
 async function load(delegate: "GPU" | "CPU") {
-  const fileset = await FilesetResolver.forVisionTasks(asset("wasm"));
+  fileset = await FilesetResolver.forVisionTasks(asset("wasm"));
   const g = await GestureRecognizer.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: asset("models/gesture_recognizer.task"), delegate },
     runningMode: "VIDEO",
@@ -49,17 +54,54 @@ async function init(): Promise<void> {
     ({ g: gestures, f: faces } = await load("GPU"));
   } catch (err) {
     console.warn("[meet-gestures] GPU delegate failed, falling back to CPU", err);
+    delegate = "CPU";
     ({ g: gestures, f: faces } = await load("CPU"));
   }
 }
 
+function loadSegmenter(): void {
+  if (segmenterLoading || !fileset) return;
+  segmenterLoading = ImageSegmenter.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: asset("models/selfie_segmenter_landscape.tflite"), delegate },
+    runningMode: "VIDEO",
+    outputConfidenceMasks: true,
+    outputCategoryMask: false,
+  }).then(
+    (s) => void (segmenter = s),
+    (err) => console.error("[meet-gestures] segmenter failed to load", err),
+  );
+}
+
+/** Person confidence as 0-255, with a steeper edge than the model's soft falloff. */
+function segment(image: ImageData, now: number): PersonMask | undefined {
+  if (!segmenter) {
+    loadSegmenter();
+    return undefined;
+  }
+  let mask: PersonMask | undefined;
+  segmenter.segmentForVideo(image, now, (result) => {
+    const masks = result.confidenceMasks;
+    // One mask (person) for this model; take the last if it ever reports background too.
+    const conf = masks?.[masks.length - 1]?.getAsFloat32Array();
+    if (!conf) return;
+    const out = new Uint8Array(conf.length);
+    for (let i = 0; i < conf.length; i++) out[i] = Math.max(0, Math.min(255, ((conf[i]! - 0.3) / 0.4) * 255));
+    mask = { width: image.width, height: image.height, buffer: out.buffer };
+  });
+  return mask;
+}
+
+const NO_SCENE: Scene = { face: null, eyes: [], hands: [], middleFingers: [] };
+
 function recognize(msg: ToRecognizer): FromRecognizer {
-  if (!gestures || !faces) return { type: "frame-done", gesture: null, scene: { face: null, eyes: [], hands: [], middleFingers: [] } };
+  if (!gestures || !faces) return { type: "frame-done", gesture: null, scene: NO_SCENE };
 
   const image = new ImageData(new Uint8ClampedArray(msg.buffer), msg.width, msg.height);
-  // Both tasks require strictly increasing timestamps.
+  // Every task requires strictly increasing timestamps.
   const now = Math.max(performance.now(), lastTimestamp + 1);
   lastTimestamp = now;
+  const mask = msg.segment ? segment(image, now) : undefined;
+  if (!msg.gestures) return { type: "frame-done", gesture: null, scene: NO_SCENE, mask };
 
   const g = gestures.recognizeForVideo(image, now);
   const hands: HandObservation[] = g.landmarks.map((landmarks, i) => {
@@ -91,6 +133,7 @@ function recognize(msg: ToRecognizer): FromRecognizer {
   return {
     type: "frame-done",
     gesture: result.gesture,
+    mask,
     ...(__MG_DEBUG__ && { debug: describeHands(g.gestures, hands, result.face, classifyFrame(hands, result.face, result.features)) }),
     // Positions for effects that follow you.
     scene: {
@@ -130,10 +173,11 @@ function attach(port: MessagePort): void {
   port.onmessage = (e: MessageEvent<ToRecognizer>) => {
     if (e.data?.type !== "frame") return;
     try {
-      send(recognize(e.data));
+      const reply = recognize(e.data);
+      port.postMessage(reply, reply.type === "frame-done" && reply.mask ? [reply.mask.buffer] : []);
     } catch (err) {
       console.error("[meet-gestures] recognition failed", err);
-      send({ type: "frame-done", gesture: null, scene: { face: null, eyes: [], hands: [], middleFingers: [] } });
+      send({ type: "frame-done", gesture: null, scene: NO_SCENE });
     }
   };
   init().then(

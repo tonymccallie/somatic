@@ -105,6 +105,7 @@ export function defaultSettings(): Settings {
       { id: "casual", name: "Casual", gestures: casualBindings() },
     ],
     defaultPreset: "casual",
+    blur: false,
   };
 }
 
@@ -138,6 +139,7 @@ export function normalizeSettings(raw: unknown): Settings {
   if (!raw || typeof raw !== "object") return out;
   const s = raw as Record<string, unknown>;
   if (typeof s.enabled === "boolean") out.enabled = s.enabled;
+  if (typeof s.blur === "boolean") out.blur = s.blur;
 
   if (Array.isArray(s.presetOrder)) {
     const presets: Preset[] = [];
@@ -163,6 +165,7 @@ export function normalizeSettings(raw: unknown): Settings {
 export function serializeSettings(settings: Settings, existingKeys: string[]): { set: Record<string, unknown>; remove: string[] } {
   const set: Record<string, unknown> = {
     enabled: settings.enabled,
+    blur: settings.blur,
     defaultPreset: settings.defaultPreset,
     presetOrder: settings.presets.map((p) => p.id),
   };

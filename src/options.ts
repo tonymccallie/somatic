@@ -6,6 +6,7 @@ import { loadMeetingPresets, loadSettings, saveSettings, setMeetingPreset } from
 import type { ActionId, Preset, Scene, Settings } from "./types.ts";
 
 const enabledInput = document.getElementById("enabled") as HTMLInputElement;
+const blurInput = document.getElementById("blur") as HTMLInputElement;
 const fieldset = document.getElementById("gestures") as HTMLFieldSetElement;
 const resetButton = document.getElementById("reset") as HTMLButtonElement;
 
@@ -204,6 +205,7 @@ defaultBox.addEventListener("change", () => {
 function render(): void {
   renderPresets();
   enabledInput.checked = settings.enabled;
+  blurInput.checked = settings.blur;
   fieldset.disabled = !settings.enabled;
   for (const r of rows) {
     const b = current().gestures[r.info.id];
@@ -247,6 +249,11 @@ for (const r of rows) {
   });
   r.play.addEventListener("click", () => preview(r));
 }
+
+blurInput.addEventListener("change", () => {
+  settings.blur = blurInput.checked;
+  void save();
+});
 
 enabledInput.addEventListener("change", () => {
   settings.enabled = enabledInput.checked;

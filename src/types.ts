@@ -67,6 +67,8 @@ export interface Settings {
   presets: Preset[];
   /** Used by any meeting without a preset of its own. */
   defaultPreset: string;
+  /** Blur the background ourselves, so effects stay sharp on top (unlike the apps' own blur in Zoom). */
+  blur: boolean;
 }
 
 /** Meeting code (e.g. "abc-defg-hij") → preset id. Kept per device. */
@@ -76,6 +78,7 @@ export type MeetingPresets = Record<string, string>;
 export interface ActiveSettings {
   enabled: boolean;
   gestures: Bindings;
+  blur: boolean;
 }
 
 /** Normalized (0..1) axis-aligned box. */
@@ -133,12 +136,23 @@ export type ToRecognizer = {
   width: number;
   height: number;
   buffer: ArrayBuffer;
+  /** Look for gestures in this frame. */
+  gestures: boolean;
+  /** Return a person mask for background blur. */
+  segment: boolean;
 };
+
+/** Person confidence per pixel, 0-255, at the sampled frame's size. */
+export interface PersonMask {
+  width: number;
+  height: number;
+  buffer: ArrayBuffer;
+}
 
 export type FromRecognizer =
   | { type: "ready" }
   | { type: "error"; message: string }
-  | { type: "frame-done"; gesture: GestureId | null; scene: Scene; debug?: string };
+  | { type: "frame-done"; gesture: GestureId | null; scene: Scene; mask?: PersonMask; debug?: string };
 
 // window.postMessage envelope between the isolated and main-world content scripts.
 export const BRIDGE_TAG = "__meetGestures";

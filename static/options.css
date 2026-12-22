@@ -73,3 +73,7 @@ button.small:disabled { opacity: .4; cursor: default; }
 button.small.danger { border-color: #d93025; color: #d93025; }
 .preset-meta { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 12px; color: var(--muted); }
 .preset-meta label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+
+.blur-row { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+.blur-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 500; }
+.blur-row .note { font-size: 12px; color: var(--muted); }

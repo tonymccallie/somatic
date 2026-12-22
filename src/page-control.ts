@@ -7,12 +7,15 @@ import type { GestureId } from "./types.ts";
 export interface ControlHooks {
   onToggle(enabled: boolean): void;
   onPickPreset(id: string): void;
+  onToggleBlur(blur: boolean): void;
 }
 
 export interface PresetChoice {
   presets: { id: string; name: string }[];
   activeId: string;
   defaultId: string;
+  /** Whether background blur is on. */
+  blur: boolean;
 }
 
 /** Where the pill was dragged to, kept per app: their layouts differ. */
@@ -77,6 +80,7 @@ svg { width: 18px; height: 18px; }
 .menu button { display: flex; width: 100%; box-sizing: border-box; height: 32px; padding: 0 14px; border-radius: 0; gap: 10px; }
 .menu .check { width: 14px; color: #8ab4f8; }
 .menu .note { margin-left: auto; color: #9aa0a6; font-size: 12px; }
+.menu .separated { border-top: 1px solid rgba(255,255,255,.12); margin-top: 6px; }
 .panel {
   position: fixed; z-index: 2147483647; width: 480px; display: flex; flex-direction: column;
   border-radius: 12px; overflow: hidden; background: #202124;
@@ -195,7 +199,17 @@ export class PageControl {
 
   private openMenu(): void {
     if (!this.choice) return;
-    const { presets, activeId, defaultId } = this.choice;
+    const { presets, activeId, defaultId, blur } = this.choice;
+    const blurItem = h(
+      "button",
+      { type: "button", role: "menuitemcheckbox", "aria-checked": String(blur), class: "separated" },
+      h("span", { class: "check", "aria-hidden": "true" }, blur ? "✓" : ""),
+      "Blur my background",
+    );
+    blurItem.addEventListener("click", () => {
+      this.menu.hidden = true;
+      this.hooks.onToggleBlur(!blur);
+    });
     this.menu.replaceChildren(
       h("div", { class: "title" }, PLATFORM === "teams" ? "Preset for Teams calls" : "Preset for this meeting"),
       ...presets.map((p) => {
@@ -212,6 +226,7 @@ export class PageControl {
         });
         return item;
       }),
+      blurItem,
     );
     this.menu.hidden = false;
     const r = this.pill.getBoundingClientRect();

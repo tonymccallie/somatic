@@ -20,10 +20,13 @@ test("presets survive a storage round trip, and stale keys are removed", () => {
   s.presets.push({ id: "party", name: "Party", gestures: structuredClone(s.presets[1]!.gestures) });
   s.presets[2]!.gestures.thumbsUp.action = "confetti";
   s.defaultPreset = "party";
+  s.blur = true;
   const { set, remove } = serializeSettings(s, ["gestures", "preset:old", "enabled"]);
   assert.deepEqual(remove.sort(), ["gestures", "preset:old"]);
   const back = normalizeSettings(set);
   assert.deepEqual(back, s);
+  // Blur is off unless turned on.
+  assert.equal(normalizeSettings({}).blur, false);
 });
 
 test("a meeting uses its own preset, else the default; deleted presets fall back", () => {

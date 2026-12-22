@@ -11,7 +11,7 @@ import { BRIDGE_TAG, type ActiveSettings, type BridgeMessage } from "./types.ts"
 let mainReady = false;
 let mainPort: MessagePort | null = null;
 /** On/off plus the bindings of this meeting's preset. */
-let settings: ActiveSettings = { enabled: true, gestures: casualBindings() };
+let settings: ActiveSettings = { enabled: true, gestures: casualBindings(), blur: false };
 
 function toMain(msg: BridgeMessage, transfer: Transferable[] = []): void {
   window.postMessage(msg, location.origin, transfer);
@@ -90,6 +90,11 @@ const control = new PageControl({
     all.enabled = enabled;
     await saveSettings(all); // onChanged below relays it to the page
   },
+  onToggleBlur: async (blur) => {
+    const all = await loadSettings();
+    all.blur = blur;
+    await saveSettings(all);
+  },
   onPickPreset: async (id) => {
     const meeting = meetingKey();
     if (!meeting) return;
@@ -102,9 +107,9 @@ const control = new PageControl({
 async function refreshSettings(): Promise<void> {
   const all = await loadSettings();
   const active = presetFor(all, await loadMeetingPresets(), meetingKey());
-  settings = { enabled: all.enabled, gestures: active.gestures };
+  settings = { enabled: all.enabled, gestures: active.gestures, blur: all.blur };
   control.setEnabled(all.enabled);
-  control.setPresets({ presets: all.presets.map(({ id, name }) => ({ id, name })), activeId: active.id, defaultId: all.defaultPreset });
+  control.setPresets({ presets: all.presets.map(({ id, name }) => ({ id, name })), activeId: active.id, defaultId: all.defaultPreset, blur: all.blur });
   flush();
 }
 void refreshSettings();

@@ -3,6 +3,7 @@
 // replaced by a generated track: frames pass through untouched unless an effect is
 // running, and a downscaled copy goes to the recognizer about 10 times a second.
 import { casualBindings } from "./catalog.ts";
+import { BackgroundBlur } from "./effects/blur.ts";
 import { createEffect, EffectsLayer, isEffect } from "./effects/index.ts";
 import { sendReaction, setMicrophone } from "./platform.ts";
 import {
@@ -16,12 +17,14 @@ import {
 
 const SAMPLE_WIDTH = 320;
 const SAMPLE_INTERVAL_MS = 100;
+/** With background blur on, the mask needs fresher frames than gestures do. */
+const BLUR_SAMPLE_INTERVAL_MS = 50;
 /** If the recognizer never answers a frame, stop waiting after this long. */
 const IN_FLIGHT_TIMEOUT_MS = 2000;
 
 const log = (...args: unknown[]) => console.debug("[meet-gestures]", ...args);
 
-let settings: ActiveSettings = { enabled: true, gestures: casualBindings() };
+let settings: ActiveSettings = { enabled: true, gestures: casualBindings(), blur: false };
 let port: MessagePort | null = null;
 let recognizerReady = false;
 let inFlightSince: number | null = null;
@@ -30,6 +33,7 @@ let lastDebug = "";
 /** Whether this page has opened the camera (the recognizer loads only then). */
 let cameraSeen = false;
 const effects = new EffectsLayer();
+const blur = new BackgroundBlur();
 
 // ---- Bridge to the isolated content script ----
 
@@ -74,6 +78,7 @@ function attachRecognizer(p: MessagePort): void {
     } else if (msg.type === "frame-done") {
       inFlightSince = null;
       effects.setScene(msg.scene);
+      if (msg.mask) blur.setMask(new Uint8Array(msg.mask.buffer), msg.mask.width, msg.mask.height);
       if (msg.debug && msg.debug !== lastDebug) log((lastDebug = msg.debug));
       if (msg.gesture) void onGesture(msg.gesture);
     }
@@ -110,9 +115,10 @@ const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true })!;
 
 function maybeSample(frame: VideoFrame): void {
   const now = performance.now();
-  if (!port || !recognizerReady || !anyGestureEnabled()) return;
+  const gestures = anyGestureEnabled();
+  if (!port || !recognizerReady || !(gestures || settings.blur)) return;
   if (inFlightSince !== null && now - inFlightSince < IN_FLIGHT_TIMEOUT_MS) return;
-  if (now - lastSample < SAMPLE_INTERVAL_MS) return;
+  if (now - lastSample < (settings.blur ? BLUR_SAMPLE_INTERVAL_MS : SAMPLE_INTERVAL_MS)) return;
   lastSample = now;
 
   const width = SAMPLE_WIDTH;
@@ -120,26 +126,30 @@ function maybeSample(frame: VideoFrame): void {
   if (sampleCanvas.height !== height) sampleCanvas.height = height;
   sampleCtx.drawImage(frame, 0, 0, width, height);
   const { data } = sampleCtx.getImageData(0, 0, width, height);
-  const msg: ToRecognizer = { type: "frame", width, height, buffer: data.buffer as ArrayBuffer };
+  const msg: ToRecognizer = { type: "frame", width, height, buffer: data.buffer as ArrayBuffer, gestures, segment: settings.blur };
   inFlightSince = now;
   port.postMessage(msg, [msg.buffer]);
 }
 
 // ---- Drawing effects ----
 
-/** Draws the running effects over a frame; returns a new frame and closes the input. */
-function makeDrawer(): (frame: VideoFrame) => VideoFrame {
+/**
+ * Draws a frame, with the background blurred and/or the running effects over it;
+ * returns a new frame and closes the input.
+ */
+function makeDrawer(): (frame: VideoFrame, opts: { blur: boolean; effects: boolean }) => VideoFrame {
   let canvas: OffscreenCanvas | null = null;
   let ctx: OffscreenCanvasRenderingContext2D | null = null;
-  return (frame) => {
+  return (frame, opts) => {
     const w = frame.displayWidth;
     const h = frame.displayHeight;
     if (!canvas || canvas.width !== w || canvas.height !== h) {
       canvas = new OffscreenCanvas(w, h);
       ctx = canvas.getContext("2d")!;
     }
-    ctx!.drawImage(frame, 0, 0, w, h);
-    effects.draw(ctx!, w, h);
+    if (opts.blur) blur.draw(ctx!, frame, w, h);
+    else ctx!.drawImage(frame, 0, 0, w, h);
+    if (opts.effects) effects.draw(ctx!, w, h);
     const out = new VideoFrame(canvas, { timestamp: frame.timestamp, duration: frame.duration ?? undefined });
     frame.close();
     return out;
@@ -168,7 +178,7 @@ function drawIntoGenerator(gen: MediaStreamTrackGenerator<VideoFrame>): void {
       let out = frame;
       if (effects.active) {
         try {
-          out = draw(frame);
+          out = draw(frame, { blur: false, effects: true });
         } catch (err) {
           console.warn("[meet-gestures] drawing over Meet's effects failed", err);
         }
@@ -209,8 +219,10 @@ function wrapVideoTrack(source: MediaStreamTrack): MediaStreamTrack {
       } catch (err) {
         console.warn("[meet-gestures] sampling failed", err);
       }
-      // With Meet's effects on, effects are drawn after them (above).
-      controller.enqueue(effects.active && !meetPipelineRunning() ? draw(frame) : frame);
+      // Our blur goes on the camera image. With the app's own effects pipeline running,
+      // our effects are drawn after it (above) instead of here.
+      const opts = { blur: settings.blur && blur.ready, effects: effects.active && !meetPipelineRunning() };
+      controller.enqueue(opts.blur || opts.effects ? draw(frame, opts) : frame);
     },
   });
   processor.readable
