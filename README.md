@@ -1,6 +1,6 @@
-# Meet Gestures
+# Somatic
 
-A Chrome extension that recognizes hand gestures in Google Meet, Microsoft Teams, Zoom and Slack huddles (in the browser).
+A Chrome extension that recognizes hand gestures in Google Meet, Microsoft Teams, Zoom and Slack huddles (in the browser). The name comes from D&D: a spell's somatic component is the hand gesture that casts it.
 
 | Gesture | Default action |
 | --- | --- |
@@ -53,11 +53,11 @@ Load it at `chrome://extensions`: turn on Developer mode, click **Load unpacked*
 To try the effects without making gestures, run this in the meeting tab's console (in Zoom, pick the meeting's frame in the console's context menu first):
 
 ```js
-postMessage({ __meetGestures: true, type: "simulate", gesture: "peace" }, location.origin)
+postMessage({ __somatic: true, type: "simulate", gesture: "peace" }, location.origin)
 // any gesture id from src/catalog.ts, e.g. "doubleThumbsUp", "rock", "heart", "shush"
 ```
 
-Logs are under `[meet-gestures]` at the Verbose level.
+Logs are under `[somatic]` at the Verbose level.
 
 ## How it works
 
@@ -83,7 +83,7 @@ Logs are under `[meet-gestures]` at the Verbose level.
 
 - [ ] Privacy policy (camera frames processed locally, settings in `chrome.storage.sync`, no data collected)
 - [ ] Store screenshots and a 440×280 promo tile
-- [ ] `npm run package` builds `meet-gestures.zip`
+- [ ] `npm run package` builds `somatic.zip`
 
 Models: MediaPipe Gesture Recognizer, BlazeFace short-range and Selfie Segmenter (landscape), Apache 2.0.
 

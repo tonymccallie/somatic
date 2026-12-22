@@ -143,7 +143,7 @@ export async function sendReaction(emoji: string): Promise<ActionResult> {
  */
 export function keepPillOnHuddle(): void {
   setInterval(() => {
-    const pill = document.querySelector("meet-gestures-control");
+    const pill = document.querySelector("somatic-control");
     if (!pill) return;
     for (const w of popups) {
       try {

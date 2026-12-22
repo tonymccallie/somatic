@@ -62,7 +62,7 @@ function whileAlive(fn: () => void, ms: number): void {
 // Meet can still remove the frame; when it does, start a new one (and a new channel).
 whileAlive(() => {
   if (frame && !frame.isConnected) {
-    console.debug("[meet-gestures] recognizer frame was removed; re-injecting");
+    console.debug("[somatic] recognizer frame was removed; re-injecting");
     injectRecognizer();
   }
 }, 2000);

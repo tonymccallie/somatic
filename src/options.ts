@@ -22,7 +22,7 @@ const meeting = params.get("meeting");
 if (params.has("embedded")) {
   document.documentElement.classList.add("embedded");
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") window.parent.postMessage({ type: "meet-gestures-close" }, "*");
+    if (e.key === "Escape") window.parent.postMessage({ type: "somatic-close" }, "*");
   });
 }
 

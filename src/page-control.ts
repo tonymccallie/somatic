@@ -97,7 +97,7 @@ svg { width: 18px; height: 18px; }
 `;
 
 export class PageControl {
-  private host = document.createElement("meet-gestures-control");
+  private host = document.createElement("somatic-control");
   private pill: HTMLElement;
   private toggle: HTMLButtonElement;
   private label: HTMLElement;
@@ -128,10 +128,10 @@ export class PageControl {
       this.presetName,
       h("span", { class: "caret", "aria-hidden": "true" }, "▾"),
     ) as HTMLButtonElement;
-    this.pill = h("div", { class: "pill", role: "group", "aria-label": "Meet Gestures" }, this.toggle, this.presetButton, gear);
+    this.pill = h("div", { class: "pill", role: "group", "aria-label": "Somatic" }, this.toggle, this.presetButton, gear);
     this.menu = h("div", { class: "menu", role: "menu", hidden: "" });
     const close = h("button", { type: "button", title: "Close", "aria-label": "Close settings" }, "×");
-    this.panel = h("div", { class: "panel", role: "dialog", "aria-label": "Meet Gestures settings", hidden: "" }, h("header", {}, close));
+    this.panel = h("div", { class: "panel", role: "dialog", "aria-label": "Somatic settings", hidden: "" }, h("header", {}, close));
     root.append(style, this.pill, this.menu, this.panel);
     root.addEventListener("pointerdown", (e) => {
       const path = e.composedPath();
@@ -198,7 +198,7 @@ export class PageControl {
       else if (e.key === "Escape" && !this.panel.hidden) this.closePanel();
     });
     win.addEventListener("message", (e) => {
-      if (this.frame && e.source === this.frame.contentWindow && e.data?.type === "meet-gestures-close") this.closePanel();
+      if (this.frame && e.source === this.frame.contentWindow && e.data?.type === "somatic-close") this.closePanel();
     });
     win.addEventListener("pointerdown", (e) => {
       const inside = e.composedPath().includes(this.host);
@@ -297,7 +297,7 @@ export class PageControl {
       this.frameMeeting = meeting;
       this.frame = document.createElement("iframe");
       this.frame.src = chrome.runtime.getURL(`options.html?embedded${meeting ? `&meeting=${meeting}` : ""}`);
-      this.frame.title = "Meet Gestures settings";
+      this.frame.title = "Somatic settings";
       this.panel.append(this.frame);
     }
     this.panel.hidden = false;

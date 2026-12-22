@@ -155,7 +155,7 @@ export type FromRecognizer =
   | { type: "frame-done"; gesture: GestureId | null; scene: Scene; mask?: PersonMask; debug?: string };
 
 // window.postMessage envelope between the isolated and main-world content scripts.
-export const BRIDGE_TAG = "__meetGestures";
+export const BRIDGE_TAG = "__somatic";
 export type BridgeMessage =
   | { [BRIDGE_TAG]: true; type: "isolated-hello" }
   | { [BRIDGE_TAG]: true; type: "main-hello" }

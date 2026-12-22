@@ -19,7 +19,7 @@ body:
     id: log
     attributes:
       label: Debug log
-      description: For gesture problems, run `npm run build:debug`, reproduce it, and paste the `[meet-gestures]` console lines from the Meet tab.
+      description: For gesture problems, run `npm run build:debug`, reproduce it, and paste the `[somatic]` console lines from the meeting tab.
       render: text
     validations:
       required: true

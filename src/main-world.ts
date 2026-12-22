@@ -23,7 +23,7 @@ const BLUR_SAMPLE_INTERVAL_MS = 50;
 /** If the recognizer never answers a frame, stop waiting after this long. */
 const IN_FLIGHT_TIMEOUT_MS = 2000;
 
-const log = (...args: unknown[]) => console.debug("[meet-gestures]", ...args);
+const log = (...args: unknown[]) => console.debug("[somatic]", ...args);
 
 // Slack shows a huddle's controls in a window it opens; keep hold of it to reach them.
 if (PLATFORM === "slack") {
@@ -81,7 +81,7 @@ function attachRecognizer(p: MessagePort): void {
       recognizerReady = true;
       log("recognizer ready");
     } else if (msg.type === "error") {
-      console.error("[meet-gestures] recognizer failed to load:", msg.message);
+      console.error("[somatic] recognizer failed to load:", msg.message);
     } else if (msg.type === "frame-done") {
       inFlightSince = null;
       effects.setScene(msg.scene);
@@ -187,7 +187,7 @@ function drawIntoGenerator(gen: MediaStreamTrackGenerator<VideoFrame>): void {
         try {
           out = draw(frame, { blur: false, effects: true });
         } catch (err) {
-          console.warn("[meet-gestures] drawing over Meet's effects failed", err);
+          console.warn("[somatic] drawing over Meet's effects failed", err);
         }
       }
       await writer.write(out);
@@ -205,7 +205,7 @@ if (typeof NativeGenerator === "function") {
       try {
         if (gen.kind === "video") drawIntoGenerator(gen);
       } catch (err) {
-        console.warn("[meet-gestures] could not hook a video generator", err);
+        console.warn("[somatic] could not hook a video generator", err);
       }
       return gen;
     },
@@ -224,7 +224,7 @@ function wrapVideoTrack(source: MediaStreamTrack): MediaStreamTrack {
       try {
         maybeSample(frame);
       } catch (err) {
-        console.warn("[meet-gestures] sampling failed", err);
+        console.warn("[somatic] sampling failed", err);
       }
       // Our blur goes on the camera image. With the app's own effects pipeline running,
       // our effects are drawn after it (above) instead of here.
@@ -267,11 +267,11 @@ if (mediaDevices && "MediaStreamTrackProcessor" in window && "MediaStreamTrackGe
       }
       return wrapped;
     } catch (err) {
-      console.warn("[meet-gestures] could not wrap camera; continuing without gestures", err);
+      console.warn("[somatic] could not wrap camera; continuing without gestures", err);
       return stream;
     }
   };
   log("camera hook installed");
 } else {
-  console.warn("[meet-gestures] this browser lacks insertable streams; gestures disabled");
+  console.warn("[somatic] this browser lacks insertable streams; gestures disabled");
 }

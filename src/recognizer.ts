@@ -53,7 +53,7 @@ async function init(): Promise<void> {
   try {
     ({ g: gestures, f: faces } = await load("GPU"));
   } catch (err) {
-    console.warn("[meet-gestures] GPU delegate failed, falling back to CPU", err);
+    console.warn("[somatic] GPU delegate failed, falling back to CPU", err);
     delegate = "CPU";
     ({ g: gestures, f: faces } = await load("CPU"));
   }
@@ -68,7 +68,7 @@ function loadSegmenter(): void {
     outputCategoryMask: false,
   }).then(
     (s) => void (segmenter = s),
-    (err) => console.error("[meet-gestures] segmenter failed to load", err),
+    (err) => console.error("[somatic] segmenter failed to load", err),
   );
 }
 
@@ -176,7 +176,7 @@ function attach(port: MessagePort): void {
       const reply = recognize(e.data);
       port.postMessage(reply, reply.type === "frame-done" && reply.mask ? [reply.mask.buffer] : []);
     } catch (err) {
-      console.error("[meet-gestures] recognition failed", err);
+      console.error("[somatic] recognition failed", err);
       send({ type: "frame-done", gesture: null, scene: NO_SCENE });
     }
   };

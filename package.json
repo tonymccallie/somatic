@@ -1,5 +1,5 @@
 {
-  "name": "meet-gestures",
+  "name": "somatic",
   "version": "0.1.0",
   "description": "Hand gestures for Google Meet",
   "main": "index.js",
@@ -12,7 +12,7 @@
     "build": "node build.mjs",
     "dev": "node build.mjs --watch",
     "typecheck": "tsc",
-    "package": "npm run build && cd dist && zip -qr ../meet-gestures.zip .",
+    "package": "npm run build && cd dist && zip -qr ../somatic.zip .",
     "postinstall": "node scripts/fetch-assets.mjs",
     "build:debug": "MG_DEBUG=1 node build.mjs"
   },

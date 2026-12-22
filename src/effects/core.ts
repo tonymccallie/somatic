@@ -110,7 +110,7 @@ export class EffectsLayer {
       try {
         return effect.draw(ctx, w, h, now - start, this.scene);
       } catch (err) {
-        console.warn("[meet-gestures] effect failed", err);
+        console.warn("[somatic] effect failed", err);
         return false;
       } finally {
         ctx.restore();
