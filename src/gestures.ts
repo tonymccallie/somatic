@@ -22,6 +22,12 @@ const MIN_SCORE = 0.55;
 const PARTNER_SCORE = 0.4;
 /** Fraction of the face box a hand must cover to count as a facepalm. */
 const FACEPALM_COVERAGE = 0.35;
+/**
+ * Smallest hand, in face heights, that counts for gestures made away from the face.
+ * A real hand at about the face's distance is face-sized; MediaPipe also finds small
+ * phantom hands in the background (one read as a thumbs up at 0.3 face heights).
+ */
+const MIN_HAND_FACE_RATIO = 0.45;
 /** How long a face box stays valid after the face was last seen (a hand over the face hides it). */
 const FACE_MEMORY_MS = 3000;
 
@@ -230,6 +236,12 @@ function nearFace(hands: Hand[], face: Box | null, n: number): boolean {
   }).length >= n;
 }
 
+/** Whether a hand is large enough, next to the face, to be a real hand (true with no face to compare). */
+function bigEnough(h: Hand, face: Box | null): boolean {
+  if (!face) return true;
+  return h.size >= MIN_HAND_FACE_RATIO * (face.maxY - face.minY);
+}
+
 /** Two hands making a heart: index tips touching above, thumb tips touching below. */
 function isHeart(a: Hand, b: Hand): boolean {
   const ai = a.lm[INDEX_TIP], bi = b.lm[INDEX_TIP], at = a.lm[THUMB_TIP], bt = b.lm[THUMB_TIP];
@@ -258,7 +270,7 @@ export function classifyFrame(observed: HandObservation[], face: Box | null, fea
     return "facepalm";
   }
 
-  const free = hands.filter((h) => !h.coversFace);
+  const free = hands.filter((h) => !h.coversFace && bigEnough(h, face));
   const count = (g: string) => free.filter((h) => is(h, g)).length;
   /** Both hands make `g`: one confidently, the other at least plausibly. */
   const pair = (g: string) =>

@@ -184,6 +184,15 @@ test("one- and two-handed canned gestures", () => {
   }
 });
 
+test("small phantom hands in the background are ignored", () => {
+  // Seen live: a 0.3-face-height "thumbs up" beside the head at eye level, no hand there.
+  const fh = FACE.maxY - FACE.minY;
+  const phantom: Box = { minX: 0.66, minY: 0.25, maxX: 0.66 + 0.2 * fh, maxY: 0.25 + 0.3 * fh };
+  assert.equal(classifyFrame([hand("Thumb_Up", phantom, "fist", 0.7)], FACE), null);
+  // With no face to compare against, size can't be judged, so it still counts.
+  assert.equal(classifyFrame([hand("Thumb_Up", phantom, "fist", 0.7)], null), "thumbsUp");
+});
+
 test("low-confidence gestures are ignored", () => {
   assert.equal(classifyFrame([hand("Thumb_Up", LOW, "fist", 0.4)], FACE), null);
 });
