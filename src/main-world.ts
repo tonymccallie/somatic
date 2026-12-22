@@ -5,7 +5,8 @@
 import { casualBindings } from "./catalog.ts";
 import { BackgroundBlur } from "./effects/blur.ts";
 import { createEffect, EffectsLayer, isEffect } from "./effects/index.ts";
-import { sendReaction, setMicrophone } from "./platform.ts";
+import { PLATFORM, sendReaction, setMicrophone } from "./platform.ts";
+import { keepPillOnHuddle, trackSlackPopups } from "./slack-actions.ts";
 import {
   BRIDGE_TAG,
   type BridgeMessage,
@@ -23,6 +24,12 @@ const BLUR_SAMPLE_INTERVAL_MS = 50;
 const IN_FLIGHT_TIMEOUT_MS = 2000;
 
 const log = (...args: unknown[]) => console.debug("[meet-gestures]", ...args);
+
+// Slack shows a huddle's controls in a window it opens; keep hold of it to reach them.
+if (PLATFORM === "slack") {
+  trackSlackPopups();
+  keepPillOnHuddle();
+}
 
 let settings: ActiveSettings = { enabled: true, gestures: casualBindings(), blur: false };
 let port: MessagePort | null = null;

@@ -124,7 +124,7 @@ export class PageControl {
     this.presetName = h("span", { class: "name" }, "");
     this.presetButton = h(
       "button",
-      { class: "preset", type: "button", title: PLATFORM === "teams" ? "Preset for Teams calls" : "Preset for this meeting", "aria-haspopup": "menu" },
+      { class: "preset", type: "button", title: PLATFORM === "teams" ? "Preset for Teams calls" : PLATFORM === "slack" ? "Preset for Slack huddles" : "Preset for this meeting", "aria-haspopup": "menu" },
       this.presetName,
       h("span", { class: "caret", "aria-hidden": "true" }, "▾"),
     ) as HTMLButtonElement;
@@ -156,37 +156,58 @@ export class PageControl {
     this.setEnabled(true);
     void this.restorePosition();
 
-    // Show only inside a call; Meet and Teams navigate without reloading, so keep checking.
-    // Re-attach if anything removes us.
+    // Show only inside a call; the apps navigate without reloading, so keep checking.
+    // Re-attach if anything removes us. In Slack, the page script may move us into the
+    // huddle's own window; if that window closes, come back here.
+    let placedIn: Document | null = null;
     const sync = () => {
       const show = inCall();
-      if (show && !this.host.isConnected) {
-        document.documentElement.appendChild(this.host);
+      const doc = this.host.ownerDocument;
+      const orphaned = doc !== document && (doc.defaultView?.closed ?? true);
+      if (show && (!this.host.isConnected || orphaned)) document.documentElement.appendChild(this.host);
+      if (!show && this.host.isConnected) this.host.remove();
+      if (this.host.isConnected && this.host.ownerDocument !== placedIn) {
+        placedIn = this.host.ownerDocument;
+        this.listenOn(this.view);
         // Position now that the call's layout exists (Zoom's meeting frame starts out empty).
         void this.restorePosition();
       }
-      if (!show && this.host.isConnected) this.host.remove();
     };
     sync();
     setInterval(sync, 1000);
-    window.addEventListener("resize", () => {
+  }
+
+  /** The window the pill is in: the page's, or Slack's huddle window. */
+  private get view(): Window {
+    return this.host.ownerDocument.defaultView ?? window;
+  }
+
+  private listening = new WeakSet<Window>();
+
+  /** Window-level handlers, added to each window the pill ends up in. */
+  private listenOn(win: Window): void {
+    if (this.listening.has(win)) return;
+    this.listening.add(win);
+    win.addEventListener("resize", () => {
       this.clampIntoView();
       if (!this.panel.hidden) this.positionPanel();
     });
     // Close on Escape (the settings page forwards it from inside its frame) or a click elsewhere.
-    window.addEventListener("keydown", (e) => {
+    win.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !this.menu.hidden) this.menu.hidden = true;
       else if (e.key === "Escape" && !this.panel.hidden) this.closePanel();
     });
-    window.addEventListener("message", (e) => {
+    win.addEventListener("message", (e) => {
       if (this.frame && e.source === this.frame.contentWindow && e.data?.type === "meet-gestures-close") this.closePanel();
     });
-    window.addEventListener("pointerdown", (e) => {
+    win.addEventListener("pointerdown", (e) => {
       const inside = e.composedPath().includes(this.host);
       if (!this.panel.hidden && !inside) this.closePanel();
       // A closed shadow root hides our own elements from this path, so only the host shows up.
       if (!this.menu.hidden && !inside) this.menu.hidden = true;
     });
+    win.addEventListener("pointermove", (e) => this.onDragMove(e));
+    win.addEventListener("pointerup", () => this.onDragEnd());
   }
 
   setPresets(choice: PresetChoice): void {
@@ -211,7 +232,7 @@ export class PageControl {
       this.hooks.onToggleBlur(!blur);
     });
     this.menu.replaceChildren(
-      h("div", { class: "title" }, PLATFORM === "teams" ? "Preset for Teams calls" : "Preset for this meeting"),
+      h("div", { class: "title" }, PLATFORM === "teams" ? "Preset for Teams calls" : PLATFORM === "slack" ? "Preset for Slack huddles" : "Preset for this meeting"),
       ...presets.map((p) => {
         const item = h(
           "button",
@@ -233,7 +254,7 @@ export class PageControl {
     const m = this.menu.getBoundingClientRect();
     const top = r.top - 6 - m.height >= 8 ? r.top - 6 - m.height : r.bottom + 6;
     this.menu.style.top = `${top}px`;
-    this.menu.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - m.width - 8)}px`;
+    this.menu.style.left = `${Math.min(Math.max(8, r.left), this.view.innerWidth - m.width - 8)}px`;
     (this.menu.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus();
   }
 
@@ -291,51 +312,55 @@ export class PageControl {
   /** Next to the pill: above it if there's room, otherwise below; kept on screen. */
   private positionPanel(): void {
     const pill = this.pill.getBoundingClientRect();
-    const height = Math.min(640, window.innerHeight - 24);
+    const height = Math.min(640, this.view.innerHeight - 24);
     this.panel.style.height = `${height}px`;
-    const width = Math.min(480, window.innerWidth - 24);
+    const width = Math.min(480, this.view.innerWidth - 24);
     this.panel.style.width = `${width}px`;
     const above = pill.top - 8 - height;
-    const top = above >= 12 ? above : Math.min(pill.bottom + 8, window.innerHeight - height - 12);
-    const left = Math.min(Math.max(12, pill.left), window.innerWidth - width - 12);
+    const top = above >= 12 ? above : Math.min(pill.bottom + 8, this.view.innerHeight - height - 12);
+    const left = Math.min(Math.max(12, pill.left), this.view.innerWidth - width - 12);
     this.panel.style.top = `${Math.max(12, top)}px`;
     this.panel.style.left = `${left}px`;
   }
 
+  private dragStart: { x: number; y: number; left: number; top: number } | null = null;
+
   private enableDragging(): void {
-    let start: { x: number; y: number; left: number; top: number } | null = null;
     this.pill.addEventListener("pointerdown", (e) => {
       const r = this.pill.getBoundingClientRect();
-      start = { x: e.clientX, y: e.clientY, left: r.left, top: r.top };
+      this.dragStart = { x: e.clientX, y: e.clientY, left: r.left, top: r.top };
       this.dragged = false;
     });
-    window.addEventListener("pointermove", (e) => {
-      if (!start) return;
-      const dx = e.clientX - start.x, dy = e.clientY - start.y;
-      if (!this.dragged && Math.hypot(dx, dy) < 5) return;
-      if (!this.dragged) {
-        this.dragged = true;
-        this.pill.classList.add("dragging");
-        this.pill.setPointerCapture?.(e.pointerId);
-      }
-      this.place(start.left + dx, start.top + dy);
-    });
-    window.addEventListener("pointerup", () => {
-      if (!start) return;
-      start = null;
-      this.pill.classList.remove("dragging");
-      if (this.dragged) {
-        void this.savePosition();
-        // Swallow the click that follows a drag, then allow clicks again.
-        setTimeout(() => (this.dragged = false), 0);
-      }
-    });
+  }
+
+  private onDragMove(e: PointerEvent): void {
+    const start = this.dragStart;
+    if (!start) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!this.dragged && Math.hypot(dx, dy) < 5) return;
+    if (!this.dragged) {
+      this.dragged = true;
+      this.pill.classList.add("dragging");
+      this.pill.setPointerCapture?.(e.pointerId);
+    }
+    this.place(start.left + dx, start.top + dy);
+  }
+
+  private onDragEnd(): void {
+    if (!this.dragStart) return;
+    this.dragStart = null;
+    this.pill.classList.remove("dragging");
+    if (this.dragged) {
+      void this.savePosition();
+      // Swallow the click that follows a drag, then allow clicks again.
+      setTimeout(() => (this.dragged = false), 0);
+    }
   }
 
   private place(left: number, top: number): void {
     const r = this.pill.getBoundingClientRect();
-    const maxLeft = window.innerWidth - Math.max(r.width, 80) - 4;
-    const maxTop = window.innerHeight - Math.max(r.height, 36) - 4;
+    const maxLeft = this.view.innerWidth - Math.max(r.width, 80) - 4;
+    const maxTop = this.view.innerHeight - Math.max(r.height, 36) - 4;
     this.pill.style.left = `${Math.min(Math.max(4, left), maxLeft)}px`;
     this.pill.style.top = `${Math.min(Math.max(4, top), maxTop)}px`;
   }
@@ -349,14 +374,14 @@ export class PageControl {
     const stored = (await chrome.storage.local.get(POSITION_KEY))[POSITION_KEY] as { x: number; y: number } | undefined;
     // Default: bottom left. In Meet, above its control bar; in Teams (controls at the
     // top), at the very bottom, right of the app bar.
-    const x = stored ? stored.x * window.innerWidth : PLATFORM === "teams" ? 84 : 16;
-    const y = stored ? stored.y * window.innerHeight : window.innerHeight - (PLATFORM === "teams" ? 52 : 140);
+    const x = stored ? stored.x * this.view.innerWidth : PLATFORM === "teams" ? 84 : 16;
+    const y = stored ? stored.y * this.view.innerHeight : this.view.innerHeight - (PLATFORM === "teams" ? 52 : 140);
     this.place(x, y);
   }
 
   private async savePosition(): Promise<void> {
     const r = this.pill.getBoundingClientRect();
     // Stored as fractions, so it lands in the same place at another window size.
-    await chrome.storage.local.set({ [POSITION_KEY]: { x: r.left / window.innerWidth, y: r.top / window.innerHeight } });
+    await chrome.storage.local.set({ [POSITION_KEY]: { x: r.left / this.view.innerWidth, y: r.top / this.view.innerHeight } });
   }
 }

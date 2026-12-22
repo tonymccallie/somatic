@@ -97,7 +97,7 @@ const renameButton = document.getElementById("preset-rename") as HTMLButtonEleme
 const deleteButton = document.getElementById("preset-delete") as HTMLButtonElement;
 const defaultBox = document.getElementById("preset-default") as HTMLInputElement;
 const presetNote = document.getElementById("preset-note")!;
-if (meeting) document.getElementById("preset-label")!.textContent = meeting === "teams" ? "Teams calls" : "This meeting";
+if (meeting) document.getElementById("preset-label")!.textContent = meeting === "teams" ? "Teams calls" : meeting === "slack" ? "Slack huddles" : "This meeting";
 
 function current(): Preset {
   return settings.presets.find((p) => p.id === currentId) ?? settings.presets[0]!;
@@ -113,7 +113,7 @@ function renderPresets(): void {
   deleteButton.disabled = settings.presets.length < 2;
   defaultBox.checked = current().id === settings.defaultPreset;
   defaultBox.disabled = defaultBox.checked;
-  presetNote.textContent = meeting === "teams" ? "Remembered for all Teams calls" : meeting ? "Remembered for this meeting link" : "";
+  presetNote.textContent = meeting === "teams" ? "Remembered for all Teams calls" : meeting === "slack" ? "Remembered for all Slack huddles" : meeting ? "Remembered for this meeting link" : "";
 }
 
 /** Swaps the dropdown for a name field; Enter or leaving it saves, Escape cancels. */
