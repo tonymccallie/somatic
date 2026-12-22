@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Meet Gestures",
   "version": "0.1.0",
-  "description": "Hand gestures for Google Meet and Microsoft Teams: send reactions and add effects to your video. All processing stays on your device.",
+  "description": "Hand gestures for Google Meet, Microsoft Teams and Zoom: send reactions and add effects to your video. All processing stays on your device.",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/16.png",
@@ -50,6 +50,27 @@
         "isolated.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.zoom.us/wc/*"
+      ],
+      "js": [
+        "main-world.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://*.zoom.us/wc/*"
+      ],
+      "js": [
+        "isolated.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
     }
   ],
   "web_accessible_resources": [
@@ -62,7 +83,8 @@
         "https://meet.google.com/*",
         "https://teams.cloud.microsoft/*",
         "https://teams.microsoft.com/*",
-        "https://teams.live.com/*"
+        "https://teams.live.com/*",
+        "https://*.zoom.us/*"
       ]
     }
   ],

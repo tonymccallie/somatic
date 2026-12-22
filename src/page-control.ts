@@ -156,7 +156,11 @@ export class PageControl {
     // Re-attach if anything removes us.
     const sync = () => {
       const show = inCall();
-      if (show && !this.host.isConnected) document.documentElement.appendChild(this.host);
+      if (show && !this.host.isConnected) {
+        document.documentElement.appendChild(this.host);
+        // Position now that the call's layout exists (Zoom's meeting frame starts out empty).
+        void this.restorePosition();
+      }
       if (!show && this.host.isConnected) this.host.remove();
     };
     sync();

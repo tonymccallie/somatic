@@ -146,6 +146,8 @@ export type BridgeMessage =
   | { [BRIDGE_TAG]: true; type: "isolated-hello" }
   | { [BRIDGE_TAG]: true; type: "main-hello" }
   | { [BRIDGE_TAG]: true; type: "port" }
+  /** The page opened the camera, so gestures are needed here: load the recognizer. */
+  | { [BRIDGE_TAG]: true; type: "camera" }
   | { [BRIDGE_TAG]: true; type: "settings"; settings: ActiveSettings }
   /** A gesture just fired; the in-meeting control shows it. */
   | { [BRIDGE_TAG]: true; type: "fired"; gesture: GestureId }

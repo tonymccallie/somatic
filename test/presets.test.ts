@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeSettings, presetFor, serializeSettings, meetingCode } from "../src/catalog.ts";
+import { zoomMeetingKey } from "../src/zoom-actions.ts";
 
 test("settings from before presets become Casual, with Work added", () => {
   const s = normalizeSettings({ enabled: false, gestures: { peace: { action: "snow", emoji: "" }, rock: false } });
@@ -38,4 +39,7 @@ test("meeting codes", () => {
   assert.equal(meetingCode("/abc-defg-hij/"), "abc-defg-hij");
   assert.equal(meetingCode("/landing"), null);
   assert.equal(meetingCode("/"), null);
+  assert.equal(zoomMeetingKey("/wc/78534914348/start"), "zoom:78534914348");
+  assert.equal(zoomMeetingKey("/wc/78534914348/join"), "zoom:78534914348");
+  assert.equal(zoomMeetingKey("/wc/home"), null);
 });

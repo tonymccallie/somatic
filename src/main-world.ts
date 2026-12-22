@@ -27,6 +27,8 @@ let recognizerReady = false;
 let inFlightSince: number | null = null;
 let lastSample = 0;
 let lastDebug = "";
+/** Whether this page has opened the camera (the recognizer loads only then). */
+let cameraSeen = false;
 const effects = new EffectsLayer();
 
 // ---- Bridge to the isolated content script ----
@@ -41,6 +43,7 @@ window.addEventListener("message", (e: MessageEvent) => {
   switch (msg.type) {
     case "isolated-hello":
       toIsolated({ [BRIDGE_TAG]: true, type: "main-hello" });
+      if (cameraSeen) toIsolated({ [BRIDGE_TAG]: true, type: "camera" });
       break;
     case "settings":
       settings = msg.settings;
@@ -238,7 +241,12 @@ if (mediaDevices && "MediaStreamTrackProcessor" in window && "MediaStreamTrackGe
     const stream = await getUserMedia(constraints);
     if (!constraints?.video) return stream;
     try {
-      return new MediaStream(stream.getTracks().map((t) => (t.kind === "video" ? wrapVideoTrack(t) : t)));
+      const wrapped = new MediaStream(stream.getTracks().map((t) => (t.kind === "video" ? wrapVideoTrack(t) : t)));
+      if (!cameraSeen && wrapped.getVideoTracks().length) {
+        cameraSeen = true;
+        toIsolated({ [BRIDGE_TAG]: true, type: "camera" });
+      }
+      return wrapped;
     } catch (err) {
       console.warn("[meet-gestures] could not wrap camera; continuing without gestures", err);
       return stream;

@@ -2,27 +2,34 @@
 import { meetingCode } from "./catalog.ts";
 import * as meet from "./meet-actions.ts";
 import * as teams from "./teams-actions.ts";
+import * as zoom from "./zoom-actions.ts";
 
-export type Platform = "meet" | "teams";
-export const PLATFORM: Platform = location.hostname === "meet.google.com" ? "meet" : "teams";
+export type Platform = "meet" | "teams" | "zoom";
+export const PLATFORM: Platform =
+  location.hostname === "meet.google.com" ? "meet" : /(^|\.)zoom\.us$/.test(location.hostname) ? "zoom" : "teams";
 
 /** Presets remembered for all Teams calls, since Teams URLs don't identify a meeting. */
 export const TEAMS_KEY = "teams";
 
-/** What the pill's preset choice is remembered under: a Meet code, or all of Teams. */
+/** What the pill's preset choice is remembered under: a Meet code, a Zoom meeting id, or all of Teams. */
 export function meetingKey(): string | null {
-  return PLATFORM === "meet" ? meetingCode(location.pathname) : TEAMS_KEY;
+  if (PLATFORM === "meet") return meetingCode(location.pathname);
+  if (PLATFORM === "zoom") return zoom.zoomMeetingKey(location.pathname);
+  return TEAMS_KEY;
 }
 
-/** Whether to show the in-call pill. */
+/** Whether to show the in-call pill (in Zoom, only in the frame holding the meeting). */
 export function inCall(): boolean {
-  return PLATFORM === "meet" ? meetingCode(location.pathname) !== null : teams.inTeamsCall();
+  if (PLATFORM === "meet") return meetingCode(location.pathname) !== null;
+  return PLATFORM === "zoom" ? zoom.inZoomCall() : teams.inTeamsCall();
 }
+
+const ACTIONS = { meet, teams, zoom };
 
 export function setMicrophone(muted: boolean): meet.ActionResult {
-  return PLATFORM === "meet" ? meet.setMicrophone(muted) : teams.setMicrophone(muted);
+  return ACTIONS[PLATFORM].setMicrophone(muted);
 }
 
 export function sendReaction(emoji: string): Promise<meet.ActionResult> {
-  return PLATFORM === "meet" ? meet.sendReaction(emoji) : teams.sendReaction(emoji);
+  return ACTIONS[PLATFORM].sendReaction(emoji);
 }

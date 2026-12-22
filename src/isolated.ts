@@ -1,6 +1,7 @@
 // Isolated-world content script: the only page-side script with chrome.* APIs.
 // It injects the recognizer iframe, wires a MessageChannel between it and the
 // main-world script, relays settings from chrome.storage, and shows the in-meeting control.
+// The recognizer is injected once the page opens the camera.
 import { PageControl } from "./page-control.ts";
 import { casualBindings, presetFor } from "./catalog.ts";
 import { meetingKey } from "./platform.ts";
@@ -26,6 +27,7 @@ function flush(): void {
 }
 
 let frame: HTMLIFrameElement | null = null;
+let recognizerWanted = false;
 
 function injectRecognizer(): void {
   frame = document.createElement("iframe");
@@ -72,6 +74,11 @@ window.addEventListener("message", (e: MessageEvent) => {
     flush();
   } else if (e.data.type === "fired") {
     control.flash(e.data.gesture);
+  } else if (e.data.type === "camera" && !recognizerWanted) {
+    recognizerWanted = true;
+    // Only pages that use the camera need MediaPipe (in Zoom, not every frame does).
+    if (document.body) injectRecognizer();
+    else document.addEventListener("DOMContentLoaded", injectRecognizer, { once: true });
   }
 });
 // In case the main-world script loaded first and its hello went unheard.
@@ -113,5 +120,3 @@ whileAlive(() => {
   }
 }, 1000);
 
-if (document.body) injectRecognizer();
-else document.addEventListener("DOMContentLoaded", injectRecognizer, { once: true });

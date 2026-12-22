@@ -1,6 +1,6 @@
 # Meet Gestures
 
-A Chrome extension that recognizes hand gestures in Google Meet and Microsoft Teams (in the browser).
+A Chrome extension that recognizes hand gestures in Google Meet, Microsoft Teams and Zoom (in the browser).
 
 | Gesture | Default action |
 | --- | --- |
@@ -25,13 +25,13 @@ A Chrome extension that recognizes hand gestures in Google Meet and Microsoft Te
 
 In a meeting, a small pill (bottom left; drag it anywhere) turns gestures on and off, opens settings with its ⚙, and briefly shows each gesture as it fires. Alt+Shift+G toggles gestures too.
 
-**Presets** are named sets of gesture actions. Two come built in: **Work** (reactions, mute/unmute and the censor only) and **Casual** (everything). Pick a preset for a meeting from the pill; in Meet it is remembered for that meeting link, and other meetings use the default preset. Teams URLs don't identify a meeting, so in Teams the choice applies to all Teams calls. Create, rename and delete presets in settings.
+**Presets** are named sets of gesture actions. Two come built in: **Work** (reactions, mute/unmute and the censor only) and **Casual** (everything). Pick a preset for a meeting from the pill; in Meet it is remembered for that meeting link, and other meetings use the default preset. Zoom remembers it per meeting ID. Teams URLs don't identify a meeting, so in Teams the choice applies to all Teams calls. Create, rename and delete presets in settings.
 
 Every gesture can be set to any action from the toolbar popup (also under the extension's Options): one of 22 in-video effects, a reaction, mute, unmute, or off. Each row has a preview button. Effects that take an emoji (reaction, emoji burst, emoji rain) get an emoji field.
 
 Effects: balloons, bubbles, censored, code rain, confetti, disco, fireworks, glitch, hearts, lasers, math equations, rain cloud, snow, sparkles, spotlight, tears, technical difficulties, thought bubble, this is fine (room on fire), vignette pulse, zoom punch, emoji burst, emoji rain. They're all drawn in code (no image assets), and the rain cloud, spotlight, sparkles, tears, math equations, thought bubble and zoom punch follow your face or hands.
 
-Reactions use Meet's reaction bar or Teams' React menu. Teams only has 👍 💖 👏 😂 😮; a reaction set to any other emoji is drawn into your video as an emoji burst instead.
+Reactions use each app's own reactions. Teams only has 👍 💖 👏 😂 😮, and Zoom 👏 👍 😂 😮 ❤️ 🎉; a reaction set to any other emoji is drawn into your video as an emoji burst instead.
 
 Raising your hand isn't included, because Meet detects that gesture itself.
 
@@ -46,9 +46,9 @@ npm test           # gesture logic unit tests
 npm run typecheck
 ```
 
-Load it at `chrome://extensions`: turn on Developer mode, click **Load unpacked**, and pick `dist/`. After a rebuild, click the extension's reload button and reload the Meet or Teams tab.
+Load it at `chrome://extensions`: turn on Developer mode, click **Load unpacked**, and pick `dist/`. After a rebuild, click the extension's reload button and reload the meeting tab.
 
-To try the effects without making gestures, run this in the Meet or Teams tab's console:
+To try the effects without making gestures, run this in the meeting tab's console (in Zoom, pick the meeting's frame in the console's context menu first):
 
 ```js
 postMessage({ __meetGestures: true, type: "simulate", gesture: "peace" }, location.origin)
@@ -64,14 +64,16 @@ Logs are under `[meet-gestures]` at the Verbose level.
 - **`src/catalog.ts`** lists every gesture and action with the default pairing; the settings page is generated from it.
 - **`src/effects/`** has the effects: `particles.ts` (things that fly across the frame), `overlays.ts` (things drawn over you, several following your face), `frame.ts` (zoom and glitch, which rework the camera image), `text.ts` (code rain, math equations).
 - **`src/gestures.ts`** is the classification and debouncing logic: pure functions, unit tested. Shush, heart hands, jazz hands, cupped ear, crying, middle finger and crossed fingers are custom detectors built from finger landmarks. A facepalm is an open hand covering the last-known face box. The face box is remembered for 3s, because the hand hides the face.
-- **`src/meet-actions.ts`** has every interaction with Meet's DOM, found by `aria-label`, and **`src/teams-actions.ts`** the same for Teams, found by button id. **When either app changes its UI, look here first.** **`src/platform.ts`** picks between them and decides when the pill shows.
+- **`src/meet-actions.ts`** has every interaction with Meet's DOM, found by `aria-label`; **`src/teams-actions.ts`** the same for Teams, found by button id; and **`src/zoom-actions.ts`** for Zoom, by `aria-label`. **When either app changes its UI, look here first.** **`src/platform.ts`** picks between them and decides when the pill shows.
 - **`src/page-control.ts`** is the in-meeting pill, in a closed shadow root on `<html>`. **`src/background.ts`** opens settings for it and handles the shortcut.
 - **`src/isolated.ts`** is the content script that has `chrome.*` access. It injects the iframe, connects it to the main-world script with a `MessageChannel`, and relays settings.
 
 ## Known limits
 
 - Meet's button labels are matched in English only.
-- Teams works in the browser only (`teams.cloud.microsoft`, `teams.microsoft.com`, `teams.live.com`), not the desktop app.
+- Teams and Zoom work in the browser only (`teams.cloud.microsoft`, `teams.microsoft.com`, `teams.live.com`, and Zoom's web client at `*.zoom.us/wc/`), not their desktop apps.
+- Zoom applies its background blur inside its own worker, after the extension has drawn, so with Zoom's blur on, effects are blurred too.
+- Zoom's web client can show a grey tile instead of your self-view for a while after you start video. It happened with the extension's camera hook bypassed too, so it looks like Zoom's own; it clears up on its own, or switch tabs and back.
 - Meet mirrors your self-view, so effects with text or emoji look mirrored to you, but not to others.
 - Gestures only work while your camera is on.
 
